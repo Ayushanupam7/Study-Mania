@@ -1,29 +1,88 @@
-import { Bell, Star } from "lucide-react";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useState, useRef, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Moon, Sun, LogOut, Settings, User } from "lucide-react";
 import { useStudyContext } from "@/context/StudyContext";
+import { useLocation } from "wouter";
 
 const Header = () => {
-  const { user } = useStudyContext();
-  
+  const { user, isDarkMode, setIsDarkMode } = useStudyContext();
+  const [openMenu, setOpenMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [, setLocation] = useLocation();
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const toggleMenu = () => setOpenMenu(!openMenu);
+
   return (
-    <header className="flex justify-end items-center p-4 border-b border-slate-200 bg-white">
-      <div className="flex items-center space-x-4">
-        <button className="text-slate-400 hover:text-slate-600">
-          <Bell className="h-6 w-6" />
+    <header className="sticky top-0 z-50 w-full flex justify-between items-center px-6 py-3 border-b border-border bg-background backdrop-blur-md shadow-sm">
+      <div />
+
+      <div className="flex items-center gap-3 relative" ref={menuRef}>
+        <Button
+          variant="ghost"
+          size="icon"
+          title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={() => setIsDarkMode(!isDarkMode)}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          {isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+        </Button>
+
+        <button
+          onClick={toggleMenu}
+          className="flex items-center gap-2 focus:outline-none"
+        >
+          <Avatar className="h-9 w-9 bg-primary text-white">
+            {user?.photoUrl ? (
+              <AvatarImage
+                src={user.photoUrl}
+                alt={user.name || "User"}
+                className="object-cover"
+              />
+            ) : (
+              <AvatarFallback className="bg-primary text-white">
+                {user?.name?.charAt(0).toUpperCase() || "A"}
+              </AvatarFallback>
+            )}
+          </Avatar>
+          <span className="font-medium text-sm truncate max-w-[140px] text-foreground hidden sm:block">
+            {user?.name || "Ayush"}
+          </span>
         </button>
-        <button className="text-slate-400 hover:text-slate-600">
-          <Star className="h-6 w-6" />
-        </button>
-        <Avatar className="h-8 w-8 bg-primary text-white">
-          {user?.photoUrl ? (
-            <AvatarImage src={user.photoUrl} alt={user.name} className="object-cover" />
-          ) : (
-            <AvatarFallback className="bg-primary text-white">
-              {user?.name?.charAt(0) || 'A'}
-            </AvatarFallback>
-          )}
-        </Avatar>
-        <span className="font-medium">{user?.name || 'Ayush'}</span>
+
+        {openMenu && (
+          <div className="absolute right-0 top-14 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-2 z-50 animate-fade-in">
+            <button className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-gray-700">
+              <User className="h-4 w-4" />
+              Profile
+            </button>
+            <button
+              onClick={() => {
+                setOpenMenu(false);
+                setLocation("/settings");
+              }}
+              className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-gray-700"
+            >
+              <Settings className="h-4 w-4" />
+              Settings
+            </button>
+            <button className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-red-500">
+              <LogOut className="h-4 w-4" />
+              Logout
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

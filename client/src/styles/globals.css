@@ -176,3 +176,26 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes gradientMove {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animated-gradient {
+  background: linear-gradient(135deg, #0062e2, #000000, #ffcc00); /* light mode */
+  background-size: 400% 400%;
+  animation: gradientMove 45s ease infinite;
+}
+
+.dark .animated-gradient {
+  background: linear-gradient(135deg, #044e14, #0f172a, #000000); /* dark mode */
+}
+

@@ -1,12 +1,12 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useStudyContext } from '@/context/StudyContext';
 import { Button } from '@/components/ui/button';
-import { Calendar as CalendarIcon, Edit, Trash2, Check, X, Download } from 'lucide-react'; // Added Download icon
-import { format } from 'date-fns';
+import { Calendar as CalendarIcon, Edit, Trash2, Download } from 'lucide-react';
+import { format, isSameDay } from 'date-fns';
 import { formatStudyTime } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { 
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -16,7 +16,7 @@ import {
   DialogTrigger,
   DialogClose
 } from '@/components/ui/dialog';
-import { 
+import {
   Table,
   TableBody,
   TableCell,
@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { 
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -36,90 +36,93 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { jsPDF } from "jspdf";
 import autoTable from 'jspdf-autotable';
+import { Bar, Line } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  PointElement,
+} from 'chart.js';
 
-
-type EditingSession = {
-  id: number;
-  comments: string | null;
-};
+// Register ChartJS components
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  PointElement
+);
 
 const History = () => {
   const { studySessions, subjects, getTotalStudyTime, updateStudySession, deleteStudySession } = useStudyContext();
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [editingSession, setEditingSession] = useState<EditingSession | null>(null);
+  const [editingSession, setEditingSession] = useState<{ id: number; comments: string | null } | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined } | undefined>();
+  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>({ from: undefined, to: undefined });
 
-  // Get total study time across all sessions
   const totalStudyTime = getTotalStudyTime();
   const formattedTotalStudyTime = formatStudyTime(totalStudyTime);
 
-  // For inline editing
-  const commentsInputRef = useRef<HTMLTextAreaElement>(null);
+  const today = new Date();
+  const todayStudyTime = studySessions
+    .filter(session => isSameDay(new Date(session.date), today))
+    .reduce((sum, session) => sum + session.duration, 0);
+  const formattedTodayStudyTime = formatStudyTime(todayStudyTime);
 
-  // Filter sessions by selected date range if any
-  const filteredSessions = dateRange?.from && dateRange?.to
+  const filteredSessions = selectedDate
+    ? studySessions.filter(session => isSameDay(new Date(session.date), selectedDate))
+    : dateRange.from && dateRange.to
     ? studySessions.filter(session => {
         const sessionDate = new Date(session.date);
         return sessionDate >= dateRange.from! && sessionDate <= dateRange.to!;
       })
     : studySessions;
 
-
-  // Sort sessions by date (newest first)
   const sortedSessions = [...filteredSessions].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
 
-  // Handle opening edit dialog
   const handleEditClick = (session: typeof studySessions[0]) => {
-    setEditingSession({
-      id: session.id,
-      comments: session.comments
-    });
+    setEditingSession({ id: session.id, comments: session.comments });
     setIsEditDialogOpen(true);
   };
 
-  // Handle saving comments
   const handleSaveComments = () => {
     if (!editingSession) return;
-
-    updateStudySession(editingSession.id, {
-      comments: editingSession.comments
-    });
-
+    updateStudySession(editingSession.id, { comments: editingSession.comments });
     setEditingSession(null);
     setIsEditDialogOpen(false);
   };
 
-  // Handle delete session
   const handleDeleteSession = (sessionId: number) => {
     deleteStudySession(sessionId);
   };
 
   const exportToPDF = () => {
     const doc = new jsPDF();
-    
-    // Add title
     doc.setFontSize(16);
     doc.text("Study History Report", 20, 20);
-    
-    // Add date range
     doc.setFontSize(12);
-    if (dateRange?.from && dateRange?.to) {
+    if (selectedDate) {
+      doc.text(`Date: ${format(selectedDate, 'MMM d, yyyy')}`, 20, 30);
+    } else if (dateRange.from && dateRange.to) {
       doc.text(`Period: ${format(dateRange.from, 'MMM d, yyyy')} - ${format(dateRange.to, 'MMM d, yyyy')}`, 20, 30);
     }
-    
-    // Add total study time
     const totalTime = filteredSessions.reduce((sum, session) => sum + session.duration, 0);
     doc.text(`Total Study Time: ${formatStudyTime(totalTime)}`, 20, 40);
-    
-    // Create table headers
+
     autoTable(doc, {
       startY: 50,
       head: [['Date', 'Subject', 'Duration', 'Comments']],
@@ -134,135 +137,217 @@ const History = () => {
       }),
       styles: { fontSize: 10, cellPadding: 5 },
       headStyles: { fillColor: [51, 51, 51] },
-      columnStyles: {
-        0: { cellWidth: 50 },
-        1: { cellWidth: 40 },
-        2: { cellWidth: 30 },
-        3: { cellWidth: 'auto' }
-      }
     });
 
     doc.save("study_history.pdf");
   };
 
+  const handleClearFilters = () => {
+    setSelectedDate(undefined);
+    setDateRange({ from: undefined, to: undefined });
+  };
+
+  // Add new function to prepare chart data
+  const prepareChartData = () => {
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      return date;
+    }).reverse();
+
+    const dailyData = last7Days.map(date => {
+      const sessionsForDay = studySessions.filter(session => 
+        isSameDay(new Date(session.date), date)
+      );
+      return {
+        date: format(date, 'MMM d'),
+        duration: sessionsForDay.reduce((sum, session) => sum + session.duration, 0) / 60, // Convert to minutes
+      };
+    });
+
+    const subjectData = subjects.map(subject => {
+      const totalDuration = studySessions
+        .filter(session => session.subjectId === subject.id)
+        .reduce((sum, session) => sum + session.duration, 0) / 60; // Convert to minutes
+      return {
+        subject: subject.name,
+        duration: totalDuration,
+      };
+    });
+
+    return { dailyData, subjectData };
+  };
+
+  const { dailyData, subjectData } = prepareChartData();
+
+  const dailyChartData = {
+    labels: dailyData.map(d => d.date),
+    datasets: [{
+      label: 'Study Duration (minutes)',
+      data: dailyData.map(d => d.duration),
+      backgroundColor: 'rgba(59, 130, 246, 0.5)',
+      borderColor: 'rgb(59, 130, 246)',
+      borderWidth: 1,
+    }],
+  };
+
+  const subjectChartData = {
+    labels: subjectData.map(d => d.subject),
+    datasets: [{
+      label: 'Total Study Time (minutes)',
+      data: subjectData.map(d => d.duration),
+      backgroundColor: [
+        'rgba(255, 99, 132, 0.5)',
+        'rgba(54, 162, 235, 0.5)',
+        'rgba(255, 206, 86, 0.5)',
+        'rgba(75, 192, 192, 0.5)',
+        'rgba(153, 102, 255, 0.5)',
+      ],
+      borderColor: [
+        'rgba(255, 99, 132, 1)',
+        'rgba(54, 162, 235, 1)',
+        'rgba(255, 206, 86, 1)',
+        'rgba(75, 192, 192, 1)',
+        'rgba(153, 102, 255, 1)',
+      ],
+      borderWidth: 1,
+    }],
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'top' as const,
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        title: {
+          display: true,
+          text: 'Minutes',
+        },
+      },
+    },
+  };
+
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-semibold">Study History</h1>
-        <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-          <PopoverTrigger asChild>
-            <Button 
-              variant="outline" 
-              className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 py-2 px-4 rounded-md flex items-center"
-            >
-              <CalendarIcon className="h-5 w-5 mr-2" />
-              {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'Pick a date'}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0">
-            <Calendar
-              mode="range" // Changed to range selection
-              selected={dateRange} // Use dateRange for selection
-              onSelect={(date) => setDateRange(date)} // Update dateRange
-              initialFocus
-            />
-            <div className="p-2 border-t border-slate-100">
-              <Button 
-                variant="ghost" 
-                className="w-full justify-center"
-                onClick={() => {
-                  setDateRange({ from: undefined, to: undefined });
-                  setIsCalendarOpen(false);
-                }}
-              >
-                Clear Selection
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-4 justify-between items-center">
+        <h1 className="text-2xl font-semibold">Study History<span className="dot-animate text-blue-600">.</span>
+  <span className="dot-animate dot-delay-1 text-purple-500">.</span>
+  <span className="dot-animate dot-delay-2 text-green-500">.</span>
+</h1>
+
+<style jsx>{`
+  @keyframes blink {
+    0%, 20% { opacity: 0; }
+    50% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .dot-animate {
+    animation: blink 1.5s infinite;
+  }
+  .dot-delay-1 {
+    animation-delay: 0.3s;
+  }
+  .dot-delay-2 {
+    animation-delay: 0.6s;
+  }
+`}</style>
+
+        <div className="flex gap-2 flex-wrap">
+          <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+                <CalendarIcon className="h-4 w-4 mr-2" />
+                {selectedDate ? format(selectedDate, 'MMM d, yyyy') : 'View by Date '}
               </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-2 space-y-2">
+              <div className="flex justify-between gap-2 px-2">
+                <Button variant="ghost" size="sm" onClick={() => { const today = new Date(); setSelectedDate(today); setIsCalendarOpen(false); }}>Today</Button>
+                <Button variant="ghost" size="sm" onClick={() => { const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() - 1); setSelectedDate(tomorrow); setIsCalendarOpen(false); }}>Yesterday</Button>
+              </div>
+              <Calendar mode="single" selected={selectedDate} onSelect={(date) => { setSelectedDate(date); setIsCalendarOpen(false); }} initialFocus />
+            </PopoverContent>
+          </Popover>
 
-        <Button
-          variant="outline"
-          onClick={exportToPDF}
-          disabled={!dateRange?.from || !dateRange?.to}
-          className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
-        >
-          <Download className="h-5 w-5 mr-2" />
-          Export PDF
-        </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+                <CalendarIcon className="h-4 w-4 mr-2" />
+                {dateRange?.from && dateRange?.to
+                  ? `${format(dateRange.from, 'MMM d')} - ${format(dateRange.to, 'MMM d, yyyy')}`
+                  : 'Filter by Range'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0">
+              <Calendar mode="range" selected={dateRange} onSelect={(range) => setDateRange(range || { from: undefined, to: undefined })} initialFocus />
+            </PopoverContent>
+          </Popover>
+
+          <Button variant="ghost" onClick={handleClearFilters} className="text-slate-700 hover:text-slate-900">
+            ❌ Clear Filters
+          </Button>
+
+          <Button variant="default" onClick={exportToPDF} className="bg-blue-600 text-white hover:bg-blue-700">
+            <Download className="h-4 w-4 mr-2" />
+            Export PDF
+          </Button>
+        </div>
       </div>
 
-      {/* Total Study Time Summary */}
-      <div className="bg-white p-4 rounded-lg shadow-sm mb-6">
-        <p className="text-lg font-medium">
-          Total Study Time: {formattedTotalStudyTime}
-        </p>
+      <div className="bg-white p-4 rounded-lg shadow-sm">
+        <p className="text-lg font-medium">Total Study Time: {formattedTotalStudyTime}</p>
+        <p className="text-sm text-slate-500">Today's Study Time: {formattedTodayStudyTime}</p>
       </div>
 
-      {/* Study History Table */}
-      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg shadow-sm max-h-[500px] overflow-y-auto">
         <Table>
-          <TableHeader className="bg-slate-50">
+          <TableHeader className="bg-slate-50 sticky top-0 z-10">
             <TableRow>
-              <TableHead className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Date</TableHead>
-              <TableHead className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Subject</TableHead>
-              <TableHead className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Duration</TableHead>
-              <TableHead className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Comments</TableHead>
-              <TableHead className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Actions</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Subject</TableHead>
+              <TableHead>Duration</TableHead>
+              <TableHead>Comments</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="bg-white divide-y divide-slate-200">
+          <TableBody>
             {sortedSessions.length > 0 ? (
               sortedSessions.map((session) => {
                 const subject = subjects.find(s => s.id === session.subjectId);
                 return (
                   <TableRow key={session.id}>
-                    <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                      <div className="font-medium">{format(new Date(session.date), 'MMMM d, yyyy')}</div>
+                    <TableCell>
+                      <div className="font-medium">{format(new Date(session.date), 'MMM d, yyyy')}</div>
                       <div className="text-xs text-slate-500">{format(new Date(session.date), 'h:mm a')}</div>
                     </TableCell>
-                    <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                      {subject?.name || 'Unknown Subject'}
-                    </TableCell>
-                    <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                      {formatStudyTime(session.duration)}
-                    </TableCell>
-                    <TableCell className="px-6 py-4 text-sm text-slate-700 max-w-[250px] truncate">
-                      {session.comments || '-'}
-                    </TableCell>
-                    <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-right">
-                      <div className="flex justify-end space-x-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEditClick(session)}
-                        >
+                    <TableCell>{subject?.name || 'Unknown Subject'}</TableCell>
+                    <TableCell>{formatStudyTime(session.duration)}</TableCell>
+                    <TableCell className="max-w-xs truncate">{session.comments || '-'}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleEditClick(session)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-500 hover:text-red-700"
-                            >
+                            <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
                               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                This will permanently delete this study session and remove its duration from your total study time.
-                              </AlertDialogDescription>
+                              <AlertDialogDescription>This will permanently delete this study session.</AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                               <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDeleteSession(session.id)}
-                                className="bg-red-500 hover:bg-red-600"
-                              >
+                              <AlertDialogAction onClick={() => handleDeleteSession(session.id)} className="bg-red-500 hover:bg-red-600">
                                 Delete
                               </AlertDialogAction>
                             </AlertDialogFooter>
@@ -275,10 +360,10 @@ const History = () => {
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={5} className="px-6 py-8 text-center text-slate-500">
-                  {dateRange?.from && dateRange?.to
-                    ? 'No study sessions recorded for this date range.'
-                    : 'No study sessions recorded yet. Start studying to track your progress.'}
+                <TableCell colSpan={5} className="text-center text-slate-500 py-6">
+                  {selectedDate || (dateRange?.from && dateRange?.to)
+                    ? 'No study sessions found for the selected filter.'
+                    : 'No study sessions recorded yet.'}
                 </TableCell>
               </TableRow>
             )}
@@ -286,38 +371,35 @@ const History = () => {
         </Table>
       </div>
 
-      {/* Edit Comments Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit Session Comments</DialogTitle>
-            <DialogDescription>
-              Add details about what you studied during this session.
-            </DialogDescription>
+            <DialogDescription>Add notes about this session.</DialogDescription>
           </DialogHeader>
-
           <div className="py-4">
             <Label htmlFor="comments">Comments</Label>
             <Textarea
               id="comments"
               className="mt-2"
-              placeholder="What did you study? What progress did you make?"
+              placeholder="What did you study?"
               value={editingSession?.comments || ''}
-              onChange={(e) => setEditingSession(prev => 
-                prev ? { ...prev, comments: e.target.value } : null
-              )}
+              onChange={(e) => setEditingSession(prev => prev ? { ...prev, comments: e.target.value } : null)}
               rows={4}
             />
           </div>
-
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button onClick={handleSaveComments}>Save Changes</Button>
+            <Button onClick={handleSaveComments}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Footer */}
+      <div className="text-center text-sm text-muted-foreground pt-8 border-t border-border">
+        Developed by Ayush Anupam © {new Date().getFullYear()}
+      </div>
     </div>
   );
 };

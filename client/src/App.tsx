@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
@@ -13,7 +14,6 @@ import Settings from "@/pages/Settings";
 import StudyTime from "@/pages/StudyTime";
 import NotFound from "@/pages/not-found";
 import { StudyProvider } from "./context/StudyContext";
-
 function Router() {
   return (
     <Layout>
@@ -33,6 +33,21 @@ function Router() {
 }
 
 function App() {
+  useEffect(() => {
+    // Hide splash screen after 3 seconds
+    const timer = setTimeout(() => {
+      const splash = document.getElementById('splash-screen');
+      if (splash) {
+        splash.classList.add('fade-out');
+        setTimeout(() => {
+          splash.style.display = 'none';
+        }, 500);
+      }
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <StudyProvider>
       <QueryClientProvider client={queryClient}>

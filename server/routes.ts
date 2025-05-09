@@ -266,6 +266,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/user/daily-goal', async (req, res) => {
+    const user = await storage.getUser(1); // Replace with actual user ID
+    res.json({ dailyGoalHours: user?.dailyGoalHours ?? 2 });
+  });
+
+  app.post('/api/user/daily-goal', async (req, res) => {
+    const { hours } = req.body;
+    const user = await storage.updateUserDailyGoal(1, hours); // Replace with actual user ID
+    res.json({ dailyGoalHours: user?.dailyGoalHours });
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

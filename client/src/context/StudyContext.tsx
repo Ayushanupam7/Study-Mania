@@ -5,6 +5,8 @@ import { format } from 'date-fns';
 import { useLocation, useRoute } from 'wouter';
 import { formatStudyTime } from '@/lib/utils';
 
+
+
 // Types
 type User = {
   id: number;
@@ -719,6 +721,7 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
     </StudyContext.Provider>
   );
 };
+
 
 // Hook for using the context
 export const useStudyContext = () => {

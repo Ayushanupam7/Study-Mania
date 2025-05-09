@@ -1,135 +1,228 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  Home, 
-  Clock, 
-  BookOpen, 
-  FileText, 
-  Calendar, 
+import {
+  Home,
+  Clock,
+  BookOpen,
+  FileText,
+  Calendar,
   History,
-  Settings as SettingsIcon 
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { useStudyContext } from "@/context/StudyContext";
 
 const Sidebar = () => {
   const [location] = useLocation();
-  const { subjectsCount, flashcardsCount, plannerItemsCount } = useStudyContext();
+  const [collapsed, setCollapsed] = useState(false);
+  const {
+    subjectsCount,
+    flashcardsCount,
+    plannerItemsCount,
+    todayStudyHours,
+  } = useStudyContext();
+
+  const toggleSidebar = () => setCollapsed(!collapsed);
+
+  const formatStudyTime = (hours) => {
+    if (!hours) return "0h";
+    const h = Math.floor(hours);
+    const m = Math.round((hours % 1) * 60);
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  };
 
   const menuItems = [
-    { 
-      path: "/", 
-      label: "Dashboard", 
-      icon: <Home className="h-5 w-5 mr-3" />, 
-      count: null 
+    { path: "/", label: "Dashboard", icon: <Home />, count: null },
+    {
+      path: "/study-time",
+      label: "Study Time",
+      icon: <Clock />,
+      count: formatStudyTime(todayStudyHours),
     },
-    { 
-      path: "/study-time", 
-      label: "Study Time", 
-      icon: <Clock className="h-5 w-5 mr-3" />, 
-      count: null 
+    {
+      path: "/subjects",
+      label: "Subjects",
+      icon: <BookOpen />,
+      count: subjectsCount,
     },
-    { 
-      path: "/subjects", 
-      label: "Subject", 
-      icon: <BookOpen className="h-5 w-5 mr-3" />, 
-      count: subjectsCount 
+    {
+      path: "/flashbook",
+      label: "Flashbook",
+      icon: <FileText />,
+      count: flashcardsCount,
     },
-    { 
-      path: "/flashbook", 
-      label: "Flashbook", 
-      icon: <FileText className="h-5 w-5 mr-3" />, 
-      count: flashcardsCount 
+    {
+      path: "/planner",
+      label: "Planner",
+      icon: <Calendar />,
+      count: plannerItemsCount,
     },
-    { 
-      path: "/planner", 
-      label: "Planner", 
-      icon: <Calendar className="h-5 w-5 mr-3" />, 
-      count: plannerItemsCount 
-    },
-    { 
-      path: "/history", 
-      label: "History", 
-      icon: <History className="h-5 w-5 mr-3" />, 
-      count: null 
-    },
+    { path: "/history", label: "History", icon: <History />, count: null },
   ];
 
-  const settingsItem = { 
-    path: "/settings", 
-    label: "Settings", 
-    icon: <SettingsIcon className="h-5 w-5 mr-3" />, 
-    count: 1 
+  const settingsItem = {
+    path: "/settings",
+    label: "Settings",
+    icon: <SettingsIcon />,
+    count: 1,
   };
 
   return (
-    <aside className="w-56 bg-white border-r border-slate-200 flex flex-col h-full">
-      {/* Top Window Controls */}
-      <div className="p-4 flex items-center space-x-2">
-        <div className="w-3 h-3 rounded-full bg-red-500"></div>
-        <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-        <div className="w-3 h-3 rounded-full bg-green-500"></div>
-        <div className="flex-grow"></div>
-        <button className="text-slate-400">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-          </svg>
-        </button>
+    <aside
+      className={`group/sidebar transition-all duration-300 relative ${
+        collapsed ? "w-20" : "w-60"
+      } animated-gradient border-r border-white/20 flex flex-col h-full`}
+      style={{ backdropFilter: "blur(12px)" }}
+    >
+      {/* Logo */}
+      <div className="p-4">
+        <div className="flex items-center space-x-2">
+          <img
+            src="/logo8.png"
+            alt="App Logo"
+            className="h-7 w-7 object-contain"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+          <span
+            className={`text-xl font-bold text-white tracking-tight transition-all duration-300 overflow-hidden whitespace-nowrap ${
+              collapsed ? "opacity-0 w-0" : "opacity-100 w-auto"
+            }`}
+          >
+            StudyMania
+          </span>
+        </div>
       </div>
-      
+
       {/* Menu Label */}
-      <div className="px-4 py-1 text-xs text-slate-500 flex justify-between">
+      <div
+        className={`px-4 py-1 text-xs text-white/80 font-medium uppercase tracking-wide flex justify-between transition-all duration-300 overflow-hidden ${
+          collapsed ? "opacity-0 w-0" : "opacity-100 w-auto"
+        }`}
+      >
         <span>Menu</span>
         <span>{menuItems.length}</span>
       </div>
-      
-      {/* Navigation Items */}
-      <nav className="px-2 py-1 flex-grow">
+
+      {/* Navigation */}
+      <nav className="px-2 py-2 flex-grow">
         <ul className="space-y-1">
-          {menuItems.map((item) => (
-            <li key={item.path}>
-              <Link href={item.path}>
-                <a 
-                  className={`flex items-center px-3 py-2 rounded-md justify-between ${
-                    location === item.path
-                      ? "bg-blue-50 text-blue-600"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <div className="flex items-center">
-                    {item.icon}
-                    {item.label}
-                  </div>
-                  {item.count && (
-                    <span className="bg-blue-100 text-blue-800 text-xs font-medium px-2 rounded-full">
+          {menuItems.map((item) => {
+            const isActive = location === item.path;
+            return (
+              <li key={item.path}>
+                <Link href={item.path}>
+                  <a
+                    className={`flex items-center px-3 py-3 h-12 rounded-lg transition-all group ${
+                      isActive
+                        ? "bg-white/20 text-white"
+                        : "text-white/90 hover:bg-white/10"
+                    } ${collapsed ? "justify-center" : "justify-between"}`}
+                  >
+                    <div
+                      className={`flex items-center transition-all duration-300 ${
+                        collapsed
+                          ? "justify-center w-full"
+                          : "justify-start space-x-3"
+                      }`}
+                    >
+                      <item.icon.type
+                        className={`h-5 w-5 transition-colors ${
+                          isActive
+                            ? "text-white"
+                            : "text-white/70 group-hover:text-white"
+                        }`}
+                      />
+                      <span
+                        className={`text-sm font-medium transition-all duration-300 overflow-hidden whitespace-nowrap ${
+                          collapsed ? "opacity-0 w-0" : "opacity-100 w-auto"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </div>
+                    <span
+                      className={`bg-white/20 text-white text-xs font-semibold px-2 rounded-full transition-all duration-300 overflow-hidden whitespace-nowrap ${
+                        !item.count || collapsed
+                          ? "opacity-0 w-0"
+                          : "opacity-100 w-auto"
+                      }`}
+                    >
                       {item.count}
                     </span>
-                  )}
-                </a>
-              </Link>
-            </li>
-          ))}
+                  </a>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
-      
+
+      {/* Toggle Button */}
+      <div className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 group/sidebar">
+        <div className="w-2 h-20 absolute left-full top-1/2 -translate-y-1/2" />
+        <button
+          onClick={toggleSidebar}
+          className="opacity-0 group-hover/sidebar:opacity-100 w-8 h-8 bg-white/70 border border-white/30 rounded-full shadow-lg flex items-center justify-center hover:bg-white/90 transition-all duration-300 group"
+          title="Toggle Sidebar"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className={`w-5 h-5 text-slate-800 transform transition-transform duration-300 ${
+              collapsed ? "rotate-180" : ""
+            }`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M15 19l-7-7 7-7"
+            />
+          </svg>
+        </button>
+      </div>
+
       {/* Settings Label */}
-      <div className="px-4 py-1 text-xs text-slate-500 flex justify-between mt-auto">
+      <div
+        className={`px-4 py-1 text-xs text-white/80 font-medium uppercase tracking-wide flex justify-between mt-auto transition-all duration-300 overflow-hidden ${
+          collapsed ? "opacity-0 w-0" : "opacity-100 w-auto"
+        }`}
+      >
         <span>Settings</span>
         <span>{settingsItem.count}</span>
       </div>
-      
+
       {/* Settings Navigation */}
-      <nav className="px-2 py-1 mb-4">
+      <nav className="px-2 py-2 mb-4">
         <ul>
           <li>
             <Link href={settingsItem.path}>
-              <a 
-                className={`flex items-center px-3 py-2 rounded-md ${
+              <a
+                className={`flex items-center px-3 py-3 h-12 rounded-lg transition-all ${
                   location === settingsItem.path
-                    ? "bg-blue-50 text-blue-600"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
+                    ? "bg-white/20 text-white"
+                    : "text-white/90 hover:bg-white/10"
+                } ${collapsed ? "justify-center" : "justify-between"}`}
               >
-                {settingsItem.icon}
-                {settingsItem.label}
+                <div
+                  className={`flex items-center transition-all duration-300 ${
+                    collapsed
+                      ? "justify-center w-full"
+                      : "justify-start space-x-3"
+                  }`}
+                >
+                  <settingsItem.icon.type className="h-5 w-5 text-white/80" />
+                  <span
+                    className={`text-sm font-medium transition-all duration-300 overflow-hidden whitespace-nowrap ${
+                      collapsed ? "opacity-0 w-0" : "opacity-100 w-auto"
+                    }`}
+                  >
+                    {settingsItem.label}
+                  </span>
+                </div>
               </a>
             </Link>
           </li>
