@@ -51,6 +51,13 @@ export interface IStorage {
   createStudySession(studySession: InsertStudySession): Promise<StudySession>;
   updateStudySession(id: number, sessionData: Partial<StudySession>): Promise<StudySession | undefined>;
   deleteStudySession(id: number): Promise<void>;
+  
+  createTask(task: {
+    title: string;
+    description?: string;
+    dueDate: Date;
+    completed?: boolean;
+  }): Promise<Task>;
 }
 
 export class MemStorage implements IStorage {
@@ -452,4 +459,5 @@ export class MemStorage implements IStorage {
   }
 }
 
+// Remove this line at the end of the file
 export const storage = new MemStorage();

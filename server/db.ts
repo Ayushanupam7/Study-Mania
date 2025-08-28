@@ -1,28 +1,20 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
-const { Pool } = pg;
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import Database from 'better-sqlite3';
 import * as schema from '@shared/schema';
-import dotenv from 'dotenv';
 
-
-// Load environment variables from .env file
-dotenv.config();
-// Create PostgreSQL connection pool
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+// Create SQLite database connection
+const sqlite = new Database('sqlite.db');
 
 // Create Drizzle instance
-export const db = drizzle(pool, { schema });
+export const db = drizzle(sqlite, { schema });
 
 // Function to initialize the database
 export async function initializeDatabase() {
   try {
     console.log('Testing database connection...');
     
-    // Test connection
-    const client = await pool.connect();
-    client.release();
+    // Test connection by executing a simple query
+    sqlite.prepare('SELECT 1').get();
     
     console.log('Database connection successful.');
     
@@ -35,6 +27,6 @@ export async function initializeDatabase() {
     return result;
   } catch (error) {
     console.error('Database initialization error:', error);
-    return false;
+    throw error;
   }
 }

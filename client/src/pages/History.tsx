@@ -323,8 +323,8 @@ const History = () => {
                 return (
                   <TableRow key={session.id}>
                     <TableCell>
-                      <div className="font-medium">{format(new Date(session.date), 'MMM d, yyyy')}</div>
-                      <div className="text-xs text-slate-500">{format(new Date(session.date), 'h:mm a')}</div>
+                      <div className="font-medium">{format(new Date(session.date), 'MMM d, yyyy ')}</div>
+                      <div className="text-xs text-slate-500">{format(new Date(session.date), 'hh:mm a')}</div>
                     </TableCell>
                     <TableCell>{subject?.name || 'Unknown Subject'}</TableCell>
                     <TableCell>{formatStudyTime(session.duration)}</TableCell>

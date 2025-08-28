@@ -9,19 +9,15 @@ import dotenv from 'dotenv';
 // Load environment variables from .env file
 dotenv.config();
 
-// Choose storage implementation based on DATABASE_URL environment variable
-let storageImplementation: IStorage = storage;
-
-if (process.env.DATABASE_URL) {
-  log('Using PostgreSQL storage implementation');
-  storageImplementation = new DatabaseStorage();
-} else {
-  log('Using in-memory storage implementation');
-  storageImplementation = new MemStorage();
-}
+// Always use DatabaseStorage for SQLite
+const storageImplementation: IStorage = new DatabaseStorage();
+log('Using SQLite storage implementation with DatabaseStorage');
 
 // Export the storage instance for use in routes
 export { storageImplementation as storage };
+
+// Log the storage implementation type
+log(`Storage implementation type: ${storageImplementation.constructor.name}`);
 
 const app = express();
 app.use(express.json());
@@ -59,13 +55,14 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Initialize database if PostgreSQL is configured
-  if (process.env.DATABASE_URL) {
+  // Initialize database
+  try {
     const dbInitialized = await initializeDatabase();
     if (!dbInitialized) {
-      log('WARNING: Database initialization failed. Falling back to in-memory storage.');
-      storageImplementation = new MemStorage();
+      log('WARNING: Database initialization failed, but continuing with DatabaseStorage.');
     }
+  } catch (error) {
+    log('ERROR: Database initialization failed, but continuing with DatabaseStorage:', error);
   }
 
   const server = await registerRoutes(app);

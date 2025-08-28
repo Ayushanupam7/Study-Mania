@@ -14,6 +14,7 @@ import Settings from "@/pages/Settings";
 import StudyTime from "@/pages/StudyTime";
 import NotFound from "@/pages/not-found";
 import { StudyProvider } from "./context/StudyContext";
+
 function Router() {
   return (
     <Layout>
@@ -34,16 +35,16 @@ function Router() {
 
 function App() {
   useEffect(() => {
-    // Hide splash screen after 3 seconds
+    // Hide splash screen after minimum 15 seconds
     const timer = setTimeout(() => {
       const splash = document.getElementById('splash-screen');
       if (splash) {
         splash.classList.add('fade-out');
         setTimeout(() => {
           splash.style.display = 'none';
-        }, 500);
+        }, 500); // 0.5 second fade animation
       }
-    }, 3000);
+    }, 15000); // 15 seconds minimum display time
 
     return () => clearTimeout(timer);
   }, []);

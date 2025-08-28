@@ -11,6 +11,11 @@ const Header = () => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
 
+  // Toggle dark mode function
+  const toggleDarkMode = () => {
+    setIsDarkMode(!isDarkMode);
+  };
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -19,8 +24,22 @@ const Header = () => {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+
+    // Add keyboard shortcut for dark mode toggle (Ctrl+T or Cmd+T)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        toggleDarkMode();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isDarkMode, setIsDarkMode]);
 
   const toggleMenu = () => setOpenMenu(!openMenu);
 
@@ -33,7 +52,7 @@ const Header = () => {
           variant="ghost"
           size="icon"
           title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-          onClick={() => setIsDarkMode(!isDarkMode)}
+          onClick={toggleDarkMode}
           className="text-muted-foreground hover:text-foreground"
         >
           {isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -62,8 +81,8 @@ const Header = () => {
         </button>
 
         {openMenu && (
-          <div className="absolute right-0 top-14 w-48 bg-white border border-gray-200 rounded-lg shadow-lg py-2 z-50 animate-fade-in">
-            <button className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-gray-700">
+          <div className="absolute right-0 top-14 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-2 z-50 animate-fade-in">
+            <button className="w-full px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <User className="h-4 w-4" />
               Profile
             </button>
@@ -72,12 +91,12 @@ const Header = () => {
                 setOpenMenu(false);
                 setLocation("/settings");
               }}
-              className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-gray-700"
+              className="w-full px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
             >
               <Settings className="h-4 w-4" />
               Settings
             </button>
-            <button className="w-full px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm text-red-500">
+            <button className="w-full px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-sm text-red-500 dark:text-red-400">
               <LogOut className="h-4 w-4" />
               Logout
             </button>

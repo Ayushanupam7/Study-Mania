@@ -1,282 +1,218 @@
-import type { Express } from "express";
-import { createServer, type Server } from "http";
-import { storage } from "./index"; // Import storage from index.ts
-import { insertUserSchema, insertSubjectSchema, insertFlashcardSchema, insertPlannerItemSchema, insertStudySessionSchema } from "@shared/schema";
+import express, { Request, Response } from 'express';
+import { Server } from 'http';
+import { getStudyTimeData } from './api/study-time';
+import { storage } from './index';
 
-export async function registerRoutes(app: Express): Promise<Server> {
+export async function registerRoutes(app: express.Express): Promise<Server> {
+  // Create HTTP server
+  const server = new Server(app);
+
   // User routes
-  app.get('/api/user', async (req, res) => {
+  app.get('/api/user', async (req: Request, res: Response) => {
     try {
-      // For now, just return a default user
-      const user = await storage.getDefaultUser();
-      if (!user) {
-        return res.status(404).json({ message: 'User not found' });
-      }
+      const user = await storage.getUser(1); // Default user ID
       res.json(user);
     } catch (error) {
-      res.status(500).json({ message: 'Error fetching user' });
-    }
-  });
-
-  app.patch('/api/user', async (req, res) => {
-    try {
-      const userData = req.body;
-      const updatedUser = await storage.updateUser(1, userData);
-      if (!updatedUser) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-      res.json(updatedUser);
-    } catch (error) {
-      res.status(500).json({ message: 'Error updating user' });
+      console.error('Error fetching user:', error);
+      res.status(500).json({ error: 'Failed to fetch user' });
     }
   });
 
   // Subject routes
-  app.get('/api/subjects', async (req, res) => {
+  app.get('/api/subjects', async (req: Request, res: Response) => {
     try {
       const subjects = await storage.getSubjects();
       res.json(subjects);
     } catch (error) {
-      res.status(500).json({ message: 'Error fetching subjects' });
+      console.error('Error fetching subjects:', error);
+      res.status(500).json({ error: 'Failed to fetch subjects' });
     }
   });
 
-  app.post('/api/subjects', async (req, res) => {
+  app.post('/api/subjects', async (req: Request, res: Response) => {
     try {
-      const subjectData = req.body;
-      const parseResult = insertSubjectSchema.safeParse({ ...subjectData, userId: 1 });
-      
-      if (!parseResult.success) {
-        return res.status(400).json({ message: 'Invalid subject data', errors: parseResult.error.errors });
-      }
-      
-      const newSubject = await storage.createSubject(parseResult.data);
-      res.status(201).json(newSubject);
+      const subject = await storage.createSubject(req.body);
+      res.status(201).json(subject);
     } catch (error) {
-      res.status(500).json({ message: 'Error creating subject' });
+      console.error('Error creating subject:', error);
+      res.status(500).json({ error: 'Failed to create subject' });
     }
   });
 
-  app.patch('/api/subjects/:id', async (req, res) => {
+  app.patch('/api/subjects/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const subjectData = req.body;
-      
-      const updatedSubject = await storage.updateSubject(id, subjectData);
-      if (!updatedSubject) {
-        return res.status(404).json({ message: 'Subject not found' });
+      const subject = await storage.updateSubject(id, req.body);
+      if (!subject) {
+        return res.status(404).json({ error: 'Subject not found' });
       }
-      
-      res.json(updatedSubject);
+      res.json(subject);
     } catch (error) {
-      res.status(500).json({ message: 'Error updating subject' });
+      console.error('Error updating subject:', error);
+      res.status(500).json({ error: 'Failed to update subject' });
     }
   });
 
-  app.delete('/api/subjects/:id', async (req, res) => {
+  app.delete('/api/subjects/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteSubject(id);
       res.status(204).send();
     } catch (error) {
-      res.status(500).json({ message: 'Error deleting subject' });
+      console.error('Error deleting subject:', error);
+      res.status(500).json({ error: 'Failed to delete subject' });
     }
   });
 
   // Flashcard routes
-  app.get('/api/flashcards', async (req, res) => {
+  app.get('/api/flashcards', async (req: Request, res: Response) => {
     try {
       const flashcards = await storage.getFlashcards();
       res.json(flashcards);
     } catch (error) {
-      res.status(500).json({ message: 'Error fetching flashcards' });
+      console.error('Error fetching flashcards:', error);
+      res.status(500).json({ error: 'Failed to fetch flashcards' });
     }
   });
 
-  app.post('/api/flashcards', async (req, res) => {
+  app.get('/api/subjects/:id/flashcards', async (req: Request, res: Response) => {
     try {
-      const flashcardData = req.body;
-      const parseResult = insertFlashcardSchema.safeParse({ ...flashcardData, userId: 1 });
-      
-      if (!parseResult.success) {
-        return res.status(400).json({ message: 'Invalid flashcard data', errors: parseResult.error.errors });
-      }
-      
-      const newFlashcard = await storage.createFlashcard(parseResult.data);
-      res.status(201).json(newFlashcard);
+      const subjectId = parseInt(req.params.id);
+      const flashcards = await storage.getFlashcardsBySubject(subjectId);
+      res.json(flashcards);
     } catch (error) {
-      res.status(500).json({ message: 'Error creating flashcard' });
+      console.error('Error fetching flashcards by subject:', error);
+      res.status(500).json({ error: 'Failed to fetch flashcards' });
     }
   });
 
-  app.patch('/api/flashcards/:id', async (req, res) => {
+  app.post('/api/flashcards', async (req: Request, res: Response) => {
+    try {
+      const flashcard = await storage.createFlashcard(req.body);
+      res.status(201).json(flashcard);
+    } catch (error) {
+      console.error('Error creating flashcard:', error);
+      res.status(500).json({ error: 'Failed to create flashcard' });
+    }
+  });
+
+  app.patch('/api/flashcards/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const flashcardData = req.body;
-      
-      const updatedFlashcard = await storage.updateFlashcard(id, flashcardData);
-      if (!updatedFlashcard) {
-        return res.status(404).json({ message: 'Flashcard not found' });
+      const flashcard = await storage.updateFlashcard(id, req.body);
+      if (!flashcard) {
+        return res.status(404).json({ error: 'Flashcard not found' });
       }
-      
-      res.json(updatedFlashcard);
+      res.json(flashcard);
     } catch (error) {
-      res.status(500).json({ message: 'Error updating flashcard' });
+      console.error('Error updating flashcard:', error);
+      res.status(500).json({ error: 'Failed to update flashcard' });
     }
   });
 
-  app.delete('/api/flashcards/:id', async (req, res) => {
+  app.delete('/api/flashcards/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteFlashcard(id);
       res.status(204).send();
     } catch (error) {
-      res.status(500).json({ message: 'Error deleting flashcard' });
+      console.error('Error deleting flashcard:', error);
+      res.status(500).json({ error: 'Failed to delete flashcard' });
     }
   });
 
-  // Planner Item routes
-  app.get('/api/planner', async (req, res) => {
+  // Planner routes
+  app.get('/api/planner', async (req: Request, res: Response) => {
     try {
       const plannerItems = await storage.getPlannerItems();
       res.json(plannerItems);
     } catch (error) {
-      res.status(500).json({ message: 'Error fetching planner items' });
+      console.error('Error fetching planner items:', error);
+      res.status(500).json({ error: 'Failed to fetch planner items' });
     }
   });
 
-  app.post('/api/planner', async (req, res) => {
-    try {
-      const plannerItemData = req.body;
-      const parseResult = insertPlannerItemSchema.safeParse({ 
-        ...plannerItemData,
-        date: new Date(plannerItemData.date), 
-        userId: 1 
-      });
-      
-      if (!parseResult.success) {
-        return res.status(400).json({ message: 'Invalid planner item data', errors: parseResult.error.errors });
-      }
-      
-      const newPlannerItem = await storage.createPlannerItem(parseResult.data);
-      res.status(201).json(newPlannerItem);
-    } catch (error) {
-      res.status(500).json({ message: 'Error creating planner item' });
-    }
-  });
-
-  app.patch('/api/planner/:id', async (req, res) => {
+  app.get('/api/planner/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const plannerItemData = req.body;
-      
-      const updatedPlannerItem = await storage.updatePlannerItem(id, plannerItemData);
-      if (!updatedPlannerItem) {
-        return res.status(404).json({ message: 'Planner item not found' });
+      const plannerItem = await storage.getPlannerItem(id);
+      if (!plannerItem) {
+        return res.status(404).json({ error: 'Planner item not found' });
       }
-      
-      res.json(updatedPlannerItem);
+      res.json(plannerItem);
     } catch (error) {
-      res.status(500).json({ message: 'Error updating planner item' });
+      console.error('Error fetching planner item:', error);
+      res.status(500).json({ error: 'Failed to fetch planner item' });
     }
   });
 
-  app.delete('/api/planner/:id', async (req, res) => {
+  app.post('/api/planner', async (req: Request, res: Response) => {
+    try {
+      const plannerItem = await storage.createPlannerItem(req.body);
+      res.status(201).json(plannerItem);
+    } catch (error) {
+      console.error('Error creating planner item:', error);
+      res.status(500).json({ error: 'Failed to create planner item' });
+    }
+  });
+
+  app.patch('/api/planner/:id', async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const plannerItem = await storage.updatePlannerItem(id, req.body);
+      if (!plannerItem) {
+        return res.status(404).json({ error: 'Planner item not found' });
+      }
+      res.json(plannerItem);
+    } catch (error) {
+      console.error('Error updating planner item:', error);
+      res.status(500).json({ error: 'Failed to update planner item' });
+    }
+  });
+
+  app.delete('/api/planner/:id', async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deletePlannerItem(id);
       res.status(204).send();
     } catch (error) {
-      res.status(500).json({ message: 'Error deleting planner item' });
+      console.error('Error deleting planner item:', error);
+      res.status(500).json({ error: 'Failed to delete planner item' });
     }
   });
 
-  // Study Session routes
-  app.get('/api/study-sessions', async (req, res) => {
+  // Study session routes
+  app.get('/api/study-sessions', async (req: Request, res: Response) => {
     try {
       const studySessions = await storage.getStudySessions();
       res.json(studySessions);
     } catch (error) {
-      res.status(500).json({ message: 'Error fetching study sessions' });
+      console.error('Error fetching study sessions:', error);
+      res.status(500).json({ error: 'Failed to fetch study sessions' });
     }
   });
 
-  app.post('/api/study-sessions', async (req, res) => {
+  app.post('/api/study-sessions', async (req: Request, res: Response) => {
     try {
-      const sessionData = req.body;
-      const parseResult = insertStudySessionSchema.safeParse({ 
-        ...sessionData,
-        date: new Date(sessionData.date), 
-        userId: 1 
-      });
-      
-      if (!parseResult.success) {
-        return res.status(400).json({ message: 'Invalid study session data', errors: parseResult.error.errors });
-      }
-      
-      const newSession = await storage.createStudySession(parseResult.data);
-      
-      // Update the subject's total study time
-      await storage.incrementSubjectStudyTime(newSession.subjectId, newSession.duration);
-      
-      res.status(201).json(newSession);
+      const studySession = await storage.createStudySession(req.body);
+      res.status(201).json(studySession);
     } catch (error) {
-      res.status(500).json({ message: 'Error recording study session' });
+      console.error('Error creating study session:', error);
+      res.status(500).json({ error: 'Failed to create study session' });
     }
   });
 
-  // Add route to update a study session
-  app.patch('/api/study-sessions/:id', async (req, res) => {
+  // Study time data route
+  app.get('/api/study-time/:view', async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
-      const sessionData = req.body;
-      
-      // Get the original session to check for duration changes
-      const originalSession = await storage.getStudySession(id);
-      if (!originalSession) {
-        return res.status(404).json({ message: 'Study session not found' });
-      }
-      
-      // If duration is being updated, adjust the subject's total study time
-      if (sessionData.duration && sessionData.duration !== originalSession.duration) {
-        const durationDifference = sessionData.duration - originalSession.duration;
-        await storage.incrementSubjectStudyTime(originalSession.subjectId, durationDifference);
-      }
-      
-      // Convert date string to Date object if provided
-      if (sessionData.date) {
-        sessionData.date = new Date(sessionData.date);
-      }
-      
-      const updatedSession = await storage.updateStudySession(id, sessionData);
-      res.json(updatedSession);
+      const view = req.params.view;
+      const data = await getStudyTimeData(view, storage);
+      res.json(data);
     } catch (error) {
-      res.status(500).json({ message: 'Error updating study session' });
+      console.error('Error fetching study time data:', error);
+      res.status(500).json({ error: 'Failed to fetch study time data' });
     }
   });
 
-  // Add route to delete a study session
-  app.delete('/api/study-sessions/:id', async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      await storage.deleteStudySession(id);
-      res.status(204).send();
-    } catch (error) {
-      res.status(500).json({ message: 'Error deleting study session' });
-    }
-  });
-
-  app.get('/api/user/daily-goal', async (req, res) => {
-    const user = await storage.getUser(1); // Replace with actual user ID
-    res.json({ dailyGoalHours: user?.dailyGoalHours ?? 2 });
-  });
-
-  app.post('/api/user/daily-goal', async (req, res) => {
-    const { hours } = req.body;
-    const user = await storage.updateUserDailyGoal(1, hours); // Replace with actual user ID
-    res.json({ dailyGoalHours: user?.dailyGoalHours });
-  });
-
-  const httpServer = createServer(app);
-  return httpServer;
+  return server;
 }

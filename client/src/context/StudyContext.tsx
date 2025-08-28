@@ -2,10 +2,8 @@ import { createContext, useContext, ReactNode, useState, useEffect } from 'react
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import { useLocation, useRoute } from 'wouter';
+import { useLocation } from 'wouter';
 import { formatStudyTime } from '@/lib/utils';
-
-
 
 // Types
 type User = {
@@ -79,6 +77,7 @@ type StudyContextType = {
   deleteStudySession: (id: number) => void;
   getTotalStudyTime: () => number;
   getTotalStudyTimeForToday: () => number;
+  getCurrentDate: () => string;
   
   // App Settings
   appColor: string;
@@ -117,7 +116,7 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       id: 1, 
       title: 'Complete Math Homework', 
       description: 'Problems 1-10 from Chapter 5', 
-      date: new Date(2025, 3, 2, 12, 15), 
+      date: new Date(), 
       isCompleted: false,
       subjectId: 1
     },
@@ -125,26 +124,29 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       id: 2, 
       title: 'Study Session - Mathematics', 
       description: 'Completed 0h 0m 5s of study', 
-      date: new Date(2025, 3, 2, 12, 18), 
+      date: new Date(), 
       isCompleted: true,
       subjectId: 1
-    },
-    { 
-      id: 3, 
-      title: 'Study Data Structures', 
-      description: 'Focus on Hash Tables and Binary Trees', 
-      date: new Date(2025, 3, 3, 12, 15), 
-      isCompleted: false,
-      subjectId: 3
     }
   ]);
   
   const [studySessions, setStudySessions] = useState<StudySession[]>([
-    { id: 1, subjectId: 1, date: new Date(2025, 3, 2), duration: 5, comments: null }
+    { id: 1, subjectId: 1, date: new Date(), duration: 5, comments: null }
   ]);
   
   const [appColor, setAppColor] = useState('blue');
-  
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  // Helper function to get current date and time in ISO format
+  const getCurrentDate = () => {
+    return new Date().toISOString();
+  };
+
+  // Update app color theme
   useEffect(() => {
     const hueValues = {
       blue: '221.2',
@@ -155,38 +157,29 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
     };
     document.documentElement.style.setProperty('--theme-hue', hueValues[appColor] || '221.2');
   }, [appColor]);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-
-  const { toast } = useToast();
-  const [location, setLocation] = useLocation();
 
   // Fetch data from API on component mount
   useEffect(() => {
     const fetchData = async () => {
       try {
+        setIsLoading(true);
         // Fetch user data
-        const userResponse = await apiRequest('GET', '/api/user', undefined);
+        const userResponse = await apiRequest('GET', '/api/user');
         const userData = await userResponse.json();
-        if (userData) {
-          setUser(userData);
-        }
+        if (userData) setUser(userData);
 
         // Fetch subjects
-        const subjectsResponse = await apiRequest('GET', '/api/subjects', undefined);
+        const subjectsResponse = await apiRequest('GET', '/api/subjects');
         const subjectsData = await subjectsResponse.json();
-        if (subjectsData) {
-          setSubjects(subjectsData);
-        }
+        if (subjectsData) setSubjects(subjectsData);
 
         // Fetch flashcards
-        const flashcardsResponse = await apiRequest('GET', '/api/flashcards', undefined);
+        const flashcardsResponse = await apiRequest('GET', '/api/flashcards');
         const flashcardsData = await flashcardsResponse.json();
-        if (flashcardsData) {
-          setFlashcards(flashcardsData);
-        }
+        if (flashcardsData) setFlashcards(flashcardsData);
 
         // Fetch planner items
-        const plannerResponse = await apiRequest('GET', '/api/planner', undefined);
+        const plannerResponse = await apiRequest('GET', '/api/planner');
         const plannerData = await plannerResponse.json();
         if (plannerData) {
           setPlannerItems(plannerData.map((item: any) => ({
@@ -196,7 +189,7 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         }
 
         // Fetch study sessions
-        const sessionsResponse = await apiRequest('GET', '/api/study-sessions', undefined);
+        const sessionsResponse = await apiRequest('GET', '/api/study-sessions');
         const sessionsData = await sessionsResponse.json();
         if (sessionsData) {
           setStudySessions(sessionsData.map((session: any) => ({
@@ -206,7 +199,9 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         console.error('Error fetching data:', error);
-        // Keep using the initial state if the API calls fail
+        setError('Failed to fetch data');
+      } finally {
+        setIsLoading(false);
       }
     };
 
@@ -216,20 +211,30 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
   // User functions
   const updateUser = async (userData: { name: string }) => {
     try {
+      setIsLoading(true);
       const response = await apiRequest('PATCH', '/api/user', userData);
       const updatedUser = await response.json();
       setUser(prev => prev ? { ...prev, ...updatedUser } : updatedUser);
     } catch (error) {
       console.error('Error updating user:', error);
-      // Update local state anyway for better UX
+      setError('Failed to update user');
+      // Still update the user in the UI to maintain consistency
       setUser(prev => prev ? { ...prev, ...userData } : null);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   // Subject functions
   const createSubject = async (subjectData: Omit<Subject, 'id' | 'totalStudyTime'>) => {
     try {
-      const response = await apiRequest('POST', '/api/subjects', subjectData);
+      setIsLoading(true);
+      // Add the user ID to the subject data
+      const dataWithUserId = {
+        ...subjectData,
+        userId: user?.id || 1 // Add the user ID, default to 1 if not available
+      };
+      const response = await apiRequest('POST', '/api/subjects', dataWithUserId);
       const newSubject = await response.json();
       setSubjects(prev => [...prev, newSubject]);
       toast({
@@ -238,15 +243,19 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error creating subject:', error);
-      // Add to local state anyway for better UX
+      setError('Failed to create subject');
+      // Still add the subject to the UI to maintain consistency
       const newId = Math.max(0, ...subjects.map(s => s.id)) + 1;
       const newSubject = { ...subjectData, id: newId, totalStudyTime: 0 };
       setSubjects(prev => [...prev, newSubject]);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const updateSubject = async (id: number, subjectData: { name: string; description: string }) => {
     try {
+      setIsLoading(true);
       const response = await apiRequest('PATCH', `/api/subjects/${id}`, subjectData);
       const updatedSubject = await response.json();
       setSubjects(prev => prev.map(subject => 
@@ -258,18 +267,21 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error updating subject:', error);
-      // Update local state anyway for better UX
+      setError('Failed to update subject');
+      // Still update the subject in the UI to maintain consistency
       setSubjects(prev => prev.map(subject => 
         subject.id === id ? { ...subject, ...subjectData } : subject
       ));
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const deleteSubject = async (id: number) => {
     try {
-      await apiRequest('DELETE', `/api/subjects/${id}`, undefined);
+      setIsLoading(true);
+      await apiRequest('DELETE', `/api/subjects/${id}`);
       setSubjects(prev => prev.filter(subject => subject.id !== id));
-      // Also delete associated flashcards, planner items and study sessions
       setFlashcards(prev => prev.filter(flashcard => flashcard.subjectId !== id));
       setPlannerItems(prev => prev.filter(item => item.subjectId !== id));
       setStudySessions(prev => prev.filter(session => session.subjectId !== id));
@@ -279,14 +291,18 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error deleting subject:', error);
-      // Delete from local state anyway for better UX
+      setError('Failed to delete subject');
+      // Still remove the subject from the UI to maintain consistency
       setSubjects(prev => prev.filter(subject => subject.id !== id));
+    } finally {
+      setIsLoading(false);
     }
   };
 
   // Flashcard functions
   const createFlashcard = async (flashcardData: Omit<Flashcard, 'id'>) => {
     try {
+      setIsLoading(true);
       const response = await apiRequest('POST', '/api/flashcards', flashcardData);
       const newFlashcard = await response.json();
       setFlashcards(prev => [...prev, newFlashcard]);
@@ -296,14 +312,19 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error creating flashcard:', error);
-      // Add to local state anyway for better UX
+      setError('Failed to create flashcard');
+      // Still add the flashcard to the UI to maintain consistency
       const newId = Math.max(0, ...flashcards.map(f => f.id)) + 1;
-      setFlashcards(prev => [...prev, { ...flashcardData, id: newId }]);
+      const newFlashcard = { ...flashcardData, id: newId };
+      setFlashcards(prev => [...prev, newFlashcard]);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const updateFlashcard = async (id: number, flashcardData: Omit<Flashcard, 'id'>) => {
     try {
+      setIsLoading(true);
       const response = await apiRequest('PATCH', `/api/flashcards/${id}`, flashcardData);
       const updatedFlashcard = await response.json();
       setFlashcards(prev => prev.map(flashcard => 
@@ -315,16 +336,20 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error updating flashcard:', error);
-      // Update local state anyway for better UX
+      setError('Failed to update flashcard');
+      // Still update the flashcard in the UI to maintain consistency
       setFlashcards(prev => prev.map(flashcard => 
         flashcard.id === id ? { ...flashcard, ...flashcardData } : flashcard
       ));
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const deleteFlashcard = async (id: number) => {
     try {
-      await apiRequest('DELETE', `/api/flashcards/${id}`, undefined);
+      setIsLoading(true);
+      await apiRequest('DELETE', `/api/flashcards/${id}`);
       setFlashcards(prev => prev.filter(flashcard => flashcard.id !== id));
       toast({
         title: "Flashcard deleted",
@@ -332,82 +357,87 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error deleting flashcard:', error);
-      // Delete from local state anyway for better UX
+      setError('Failed to delete flashcard');
+      // Still remove the flashcard from the UI to maintain consistency
       setFlashcards(prev => prev.filter(flashcard => flashcard.id !== id));
+    } finally {
+      setIsLoading(false);
     }
   };
 
   // Planner functions
   const createPlannerItem = async (plannerItemData: Omit<PlannerItem, 'id'>) => {
     try {
-      // Make sure date is a valid Date object
-      const dateToUse = plannerItemData.date instanceof Date && !isNaN(plannerItemData.date.getTime()) 
-        ? plannerItemData.date 
-        : new Date();
-      
+      setIsLoading(true);
+      // Serialize the date to ISO string and add user_id
       const serializedData = {
         ...plannerItemData,
-        date: dateToUse.toISOString(),
+        date: plannerItemData.date.toISOString(),
+        userId: user?.id // Add the user ID from the current user
+      };
+      const response = await apiRequest('POST', '/api/planner', serializedData);
+      const responseData = await response.json();
+      
+      // Convert the date string back to a Date object
+      const newPlannerItem = {
+        ...responseData,
+        date: new Date(responseData.date)
       };
       
-      console.log("Creating planner item with data:", serializedData);
-      const response = await apiRequest('POST', '/api/planner', serializedData);
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error("Server error:", errorData);
-        throw new Error(errorData.message || 'Error creating planner item');
-      }
-      
-      const newItem = await response.json();
-      console.log("Successfully created planner item:", newItem);
-      
-      setPlannerItems(prev => [...prev, {
-        ...newItem,
-        date: new Date(newItem.date)
-      }]);
+      setPlannerItems(prevItems => [...prevItems, newPlannerItem]);
       
       toast({
         title: "Task created",
-        description: `Task "${plannerItemData.title}" has been created successfully.`
+        description: "The task has been created successfully."
       });
     } catch (error) {
       console.error('Error creating planner item:', error);
-      toast({
-        title: "Error",
-        description: "Failed to create task. Please try again.",
-        variant: "destructive"
-      });
+      setError('Failed to create planner item');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const updatePlannerItem = async (id: number, plannerItemData: Partial<Omit<PlannerItem, 'id' | 'date'>>) => {
     try {
-      const response = await apiRequest('PATCH', `/api/planner/${id}`, plannerItemData);
+      setIsLoading(true);
+      // If date is being updated, serialize it
+      const serializedData = {
+        ...plannerItemData,
+        date: plannerItemData.date ? plannerItemData.date.toISOString() : undefined
+      };
+      
+      const response = await apiRequest('PATCH', `/api/planner/${id}`, serializedData);
       const updatedItem = await response.json();
-      setPlannerItems(prev => prev.map(item => 
-        item.id === id ? { 
-          ...item, 
-          ...updatedItem,
-          date: updatedItem.date ? new Date(updatedItem.date) : item.date
-        } : item
-      ));
+      
+      // Convert the date string back to a Date object if it exists
+      const processedItem = {
+        ...updatedItem,
+        date: updatedItem.date ? new Date(updatedItem.date) : undefined
+      };
+      
+      setPlannerItems(prevItems => 
+        prevItems.map(item => 
+          item.id === id ? { ...item, ...processedItem } : item
+        )
+      );
+      
       toast({
         title: "Task updated",
-        description: "Your task has been updated successfully."
+        description: "The task has been updated successfully."
       });
     } catch (error) {
       console.error('Error updating planner item:', error);
-      // Update local state anyway for better UX
-      setPlannerItems(prev => prev.map(item => 
-        item.id === id ? { ...item, ...plannerItemData } : item
-      ));
+      setError('Failed to update planner item');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const deletePlannerItem = async (id: number) => {
     try {
-      await apiRequest('DELETE', `/api/planner/${id}`, undefined);
+      setIsLoading(true);
+      await apiRequest('DELETE', `/api/planner/${id}`);
       setPlannerItems(prev => prev.filter(item => item.id !== id));
       toast({
         title: "Task deleted",
@@ -415,49 +445,34 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error deleting planner item:', error);
-      // Delete from local state anyway for better UX
+      setError('Failed to delete planner item');
+      // Still remove the item from the UI to maintain consistency
       setPlannerItems(prev => prev.filter(item => item.id !== id));
+    } finally {
+      setIsLoading(false);
     }
   };
 
   // Study session functions
   const recordStudySession = async (subjectId: number, duration: number, comments?: string) => {
-    console.log("recordStudySession called with:", {subjectId, duration, comments});
-    
     const sessionData = {
       subjectId,
       duration,
-      date: new Date(),
-      comments: comments || null
+      date: getCurrentDate(),
+      comments: comments || null,
+      userId: user?.id || 1 // Add the user ID, default to 1 if not available
     };
     
-    console.log("Session data:", sessionData);
-    
     try {
-      const serializedData = {
-        ...sessionData,
-        date: sessionData.date.toISOString(),
-      };
-      
-      console.log("Serialized data to send:", serializedData);
-      console.log("Making API request to POST /api/study-sessions");
-      
-      const response = await apiRequest('POST', '/api/study-sessions', serializedData);
+      setIsLoading(true);
+      const response = await apiRequest('POST', '/api/study-sessions', sessionData);
       const newSession = await response.json();
       
-      console.log("Response from server:", newSession);
+      setStudySessions(prev => [...prev, {
+        ...newSession,
+        date: new Date(newSession.date)
+      }]);
       
-      setStudySessions(prev => {
-        console.log("Current study sessions:", prev);
-        const updated = [...prev, {
-          ...newSession,
-          date: new Date(newSession.date)
-        }];
-        console.log("Updated study sessions:", updated);
-        return updated;
-      });
-      
-      // Update subject's total study time
       setSubjects(prev => prev.map(subject => 
         subject.id === subjectId
           ? { ...subject, totalStudyTime: subject.totalStudyTime + duration }
@@ -470,18 +485,15 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error recording study session:', error);
-      
-      // Add to local state anyway for better UX
+      setError('Failed to record study session');
+      // Still add the session to the UI to maintain consistency
       const newId = Math.max(0, ...studySessions.map(s => s.id)) + 1;
-      console.log("Created local session with ID:", newId);
+      setStudySessions(prev => [...prev, { 
+        ...sessionData, 
+        id: newId,
+        date: new Date()
+      }]);
       
-      setStudySessions(prev => {
-        const updated = [...prev, { ...sessionData, id: newId }];
-        console.log("Updated study sessions with local data:", updated);
-        return updated;
-      });
-      
-      // Update subject's total study time in local state
       setSubjects(prev => prev.map(subject => 
         subject.id === subjectId
           ? { ...subject, totalStudyTime: subject.totalStudyTime + duration }
@@ -492,12 +504,13 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         title: "Study session recorded locally",
         description: `You studied for ${formatStudyTime(duration)}. The server couldn't be reached, but the session was saved locally.`
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const updateStudySession = async (id: number, sessionData: Partial<Omit<StudySession, 'id'>>) => {
     try {
-      // Get the current session to check duration changes
       const currentSession = studySessions.find(session => session.id === id);
       if (!currentSession) {
         toast({
@@ -508,18 +521,15 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
 
-      // Prepare data for API call
       const serializedData: any = { ...sessionData };
-      
-      // Convert date to ISO string if provided
       if (serializedData.date) {
+        // Keep the full ISO timestamp
         serializedData.date = serializedData.date.toISOString();
       }
       
       const response = await apiRequest('PATCH', `/api/study-sessions/${id}`, serializedData);
       const updatedSession = await response.json();
       
-      // Update sessions in state
       setStudySessions(prev => prev.map(session => 
         session.id === id ? { 
           ...session, 
@@ -528,15 +538,11 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         } : session
       ));
       
-      // If duration was changed, update the subject's total study time
       if (sessionData.duration && sessionData.duration !== currentSession.duration) {
         const durationDifference = sessionData.duration - currentSession.duration;
         setSubjects(prev => prev.map(subject => 
           subject.id === currentSession.subjectId
-            ? { 
-                ...subject, 
-                totalStudyTime: subject.totalStudyTime + durationDifference 
-              }
+            ? { ...subject, totalStudyTime: subject.totalStudyTime + durationDifference }
             : subject
         ));
       }
@@ -547,21 +553,14 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error updating study session:', error);
-      // Update local state anyway for better UX
       setStudySessions(prev => prev.map(session => 
         session.id === id ? { ...session, ...sessionData } : session
       ));
-      
-      toast({
-        title: "Study session updated",
-        description: "Your study session has been updated in local state."
-      });
     }
   };
 
   const deleteStudySession = async (id: number) => {
     try {
-      // Get the session before deletion to update subject's study time
       const sessionToDelete = studySessions.find(session => session.id === id);
       if (!sessionToDelete) {
         toast({
@@ -572,18 +571,11 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
       
-      await apiRequest('DELETE', `/api/study-sessions/${id}`, undefined);
-      
-      // Remove the session from state
+      await apiRequest('DELETE', `/api/study-sessions/${id}`);
       setStudySessions(prev => prev.filter(session => session.id !== id));
-      
-      // Update subject's total study time
       setSubjects(prev => prev.map(subject => 
         subject.id === sessionToDelete.subjectId
-          ? { 
-              ...subject, 
-              totalStudyTime: Math.max(0, subject.totalStudyTime - sessionToDelete.duration) 
-            }
+          ? { ...subject, totalStudyTime: Math.max(0, subject.totalStudyTime - sessionToDelete.duration) }
           : subject
       ));
       
@@ -593,13 +585,7 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (error) {
       console.error('Error deleting study session:', error);
-      // Delete from local state anyway for better UX
       setStudySessions(prev => prev.filter(session => session.id !== id));
-      
-      toast({
-        title: "Study session deleted",
-        description: "The study session has been deleted from local state."
-      });
     }
   };
 
@@ -609,104 +595,51 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const getTotalStudyTimeForToday = () => {
-    // Get today's date in the format YYYY-MM-DD (using ISO string)
-    const now = new Date();
-    
-    // Get the current date from the server or environment
-    // Use the current date as the default (this should use the same date as what's set in the environment)
-    const todayStr = now.toISOString().split('T')[0];
-    console.log("Calculating time for today:", todayStr);
-    console.log("All study sessions:", studySessions);
-    
-    const todaysSessions = studySessions.filter(session => {
-      try {
-        const sessionDate = new Date(session.date);
-        if (isNaN(sessionDate.getTime())) {
-          console.warn("Invalid session date:", session.date);
-          return false;
-        }
-        const sessionStr = sessionDate.toISOString().split('T')[0];
-        const isToday = sessionStr === todayStr;
-        console.log("Session date:", sessionStr, "comparing with today:", todayStr, "isToday:", isToday);
-        return isToday;
-      } catch (error) {
-        console.error("Error processing session date:", session.date, error);
-        return false;
-      }
-    });
-    
-    console.log("Today's sessions:", todaysSessions);
-    const totalTime = todaysSessions.reduce((total, session) => total + session.duration, 0);
-    console.log("Total study time for today:", totalTime);
-    return totalTime;
+    const today = getCurrentDate().split('T')[0]; // Extract just the date part for comparison
+    return studySessions.reduce((total, session) => {
+      const sessionDate = session.date instanceof Date ? session.date : new Date(session.date);
+      const sessionDateStr = sessionDate.toISOString().split('T')[0];
+      return sessionDateStr === today ? total + session.duration : total;
+    }, 0);
   };
 
   // FAB Actions
-  const createTimer = () => {
-    setLocation('/study-time');
-  };
-
-  const createStopwatch = () => {
-    setLocation('/study-time');
-  };
-
-  const createCountdown = () => {
-    setLocation('/study-time');
-  };
-
-  const createFlashcardFromFAB = () => {
-    setLocation('/flashbook');
-  };
-
-  const createSubjectFromFAB = () => {
-    setLocation('/subjects');
-  };
-
-  const createPlannerItemFromFAB = () => {
-    setLocation('/planner');
-  };
+  const createTimer = () => setLocation('/study-time');
+  const createStopwatch = () => setLocation('/study-time');
+  const createCountdown = () => setLocation('/study-time');
+  const createFlashcardFromFAB = () => setLocation('/flashbook');
+  const createSubjectFromFAB = () => setLocation('/subjects');
+  const createPlannerItemFromFAB = () => setLocation('/planner');
 
   const contextValue: StudyContextType = {
-    // User
     user,
     updateUser,
-    
-    // Subjects
     subjects,
     subjectsCount: subjects.length,
     createSubject,
     updateSubject,
     deleteSubject,
-    
-    // Flashcards
     flashcards,
     flashcardsCount: flashcards.length,
     createFlashcard,
     updateFlashcard,
     deleteFlashcard,
-    
-    // Planner
     plannerItems,
     plannerItemsCount: plannerItems.length,
     createPlannerItem,
     updatePlannerItem,
     deletePlannerItem,
-    
-    // Study Sessions
     studySessions,
     recordStudySession,
     updateStudySession,
     deleteStudySession,
     getTotalStudyTime,
     getTotalStudyTimeForToday,
-    
-    // App Settings
+    getCurrentDate,
     appColor,
     setAppColor,
     isDarkMode,
     setIsDarkMode,
-    
-    // FAB Actions
     createTimer,
     createStopwatch,
     createCountdown,
@@ -721,7 +654,6 @@ export const StudyProvider = ({ children }: { children: ReactNode }) => {
     </StudyContext.Provider>
   );
 };
-
 
 // Hook for using the context
 export const useStudyContext = () => {

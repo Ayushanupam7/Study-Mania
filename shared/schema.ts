@@ -1,15 +1,15 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { sqliteTable, text, integer, boolean } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // User table
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   name: text("name").notNull(),
   appColor: text("app_color").default("blue"),
-  isDarkMode: boolean("is_dark_mode").default(false),
+  isDarkMode: integer("is_dark_mode", { mode: "boolean" }).default(false),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -21,8 +21,8 @@ export const insertUserSchema = createInsertSchema(users).pick({
 });
 
 // Subject table
-export const subjects = pgTable("subjects", {
-  id: serial("id").primaryKey(),
+export const subjects = sqliteTable("subjects", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   description: text("description"),
   colorClass: text("color_class").default("border-blue-500"),
@@ -38,8 +38,8 @@ export const insertSubjectSchema = createInsertSchema(subjects).pick({
 });
 
 // Flashcard table
-export const flashcards = pgTable("flashcards", {
-  id: serial("id").primaryKey(),
+export const flashcards = sqliteTable("flashcards", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   question: text("question").notNull(),
   answer: text("answer").notNull(),
   subjectId: integer("subject_id").notNull().references(() => subjects.id, { onDelete: "cascade" }),
@@ -54,12 +54,13 @@ export const insertFlashcardSchema = createInsertSchema(flashcards).pick({
 });
 
 // Planner Item table
-export const plannerItems = pgTable("planner_items", {
-  id: serial("id").primaryKey(),
+export const plannerItems = sqliteTable("planner_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   description: text("description"),
-  date: timestamp("date").notNull(),
-  isCompleted: boolean("is_completed").default(false),
+  date: text("date").notNull(), // SQLite doesn't have a native timestamp type
+  isCompleted: integer("is_completed", { mode: "boolean" }).default(false),
+  timerDuration: integer("timer_duration").default(0), // Timer duration in minutes
   subjectId: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
 });
@@ -71,14 +72,15 @@ export const insertPlannerItemSchema = createInsertSchema(plannerItems).pick({
   isCompleted: true,
   subjectId: true,
   userId: true,
+  timerDuration: true,
 });
 
 // Study Session table
-export const studySessions = pgTable("study_sessions", {
-  id: serial("id").primaryKey(),
+export const studySessions = sqliteTable("study_sessions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   subjectId: integer("subject_id").notNull().references(() => subjects.id, { onDelete: "cascade" }),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  date: timestamp("date").notNull(),
+  date: text("date").notNull(), // SQLite doesn't have a native timestamp type
   duration: integer("duration").notNull(),
   comments: text("comments"),
 });

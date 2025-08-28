@@ -211,7 +211,7 @@ export class PgStorage implements IStorage {
     const year = date.getFullYear();
     const month = date.getMonth();
     const day = date.getDate();
-
+  
     // We need to filter by date in application code because of the date handling differences
     const allSessions = await db.select().from(studySessions);
     

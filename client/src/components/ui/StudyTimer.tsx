@@ -64,7 +64,7 @@ const StudyTimer = ({ subjectId: initialSubjectId }: { subjectId: number | null 
     title: '',
     description: '',
     subjectId: initialSubjectId ?? null,
-    date: new Date(),
+    date: new Date(), // This will store both date and time
   });
 
   const { toast } = useToast();
@@ -108,11 +108,16 @@ const StudyTimer = ({ subjectId: initialSubjectId }: { subjectId: number | null 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createPlannerItem({ ...newTask, isCompleted: false });
+      await createPlannerItem({ ...newTask, isCompleted: false }); // newTask.date now includes time
       setNewTask({ title: '', description: '', subjectId: selectedSubjectId ?? null, date: new Date() });
       setIsAddDialogOpen(false);
     } catch (err) {
       console.error('Error creating task:', err);
+      toast({
+        title: "Error",
+        description: "Could not create task. Please try again.",
+        variant: "destructive"
+      });
     }
   };
 
@@ -233,7 +238,7 @@ const StudyTimer = ({ subjectId: initialSubjectId }: { subjectId: number | null 
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm"><Plus className="w-4 h-4 mr-1" /> Add Task</Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
+              <DialogContent>
                 <form onSubmit={handleCreateTask}>
                   <DialogHeader>
                     <DialogTitle>Add Task</DialogTitle>
@@ -241,28 +246,68 @@ const StudyTimer = ({ subjectId: initialSubjectId }: { subjectId: number | null 
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-4 items-center gap-4">
-                      <Label htmlFor="title" className="text-right">Title</Label>
+                      <Label htmlFor="title" className="text-right">
+                        Title
+                      </Label>
                       <Input id="title" value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} className="col-span-3" required />
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
-                      <Label htmlFor="description" className="text-right">Description</Label>
+                      <Label htmlFor="description" className="text-right">
+                        Description
+                      </Label>
                       <Textarea id="description" value={newTask.description} onChange={(e) => setNewTask({ ...newTask, description: e.target.value })} className="col-span-3" />
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
-                      <Label htmlFor="date" className="text-right">Date</Label>
-                      <div className="col-span-3">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button variant="outline" className="w-full justify-start text-left font-normal">
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {format(newTask.date, 'PPP')}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0">
-                            <Calendar mode="single" selected={newTask.date} onSelect={(date) => date && setNewTask({ ...newTask, date })} initialFocus />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
+                      <Label htmlFor="date" className="text-right">
+                        Date
+                      </Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant={"outline"}
+                            className={`col-span-3 justify-start text-left font-normal ${
+                              !newTask.date && "text-muted-foreground"
+                            }`}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {newTask.date ? format(newTask.date, 'PPP') : <span>Pick a date</span>}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <Calendar
+                            mode="single"
+                            selected={newTask.date}
+                            onSelect={(date) => {
+                              if (date) {
+                                const newDate = new Date(newTask.date); // preserve existing time
+                                newDate.setFullYear(date.getFullYear());
+                                newDate.setMonth(date.getMonth());
+                                newDate.setDate(date.getDate());
+                                setNewTask({ ...newTask, date: newDate });
+                              }
+                            }}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="time" className="text-right">
+                        Time
+                      </Label>
+                      <Input
+                        id="time"
+                        type="time"
+                        value={format(newTask.date, "HH:mm")}
+                        onChange={(e) => {
+                          const [hours, minutes] = e.target.value.split(':');
+                          const newDate = new Date(newTask.date);
+                          newDate.setHours(parseInt(hours, 10));
+                          newDate.setMinutes(parseInt(minutes, 10));
+                          setNewTask({ ...newTask, date: newDate });
+                        }}
+                        className="col-span-3"
+                      />
                     </div>
                   </div>
                   <DialogFooter>

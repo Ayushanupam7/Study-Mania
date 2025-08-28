@@ -12,7 +12,7 @@ import {
 import { useClickAway } from "@/hooks/use-click-away";
 import { useStudyContext } from "@/context/StudyContext";
 import { motion, AnimatePresence } from "framer-motion";
-import ChatModal from "./ChatModal"; // adjust if path differs
+import AIChatModal from "./AIChatModal"; // Renamed to be more specific
 
 const FloatingActionButton = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -96,7 +96,7 @@ const FloatingActionButton = () => {
         },
         {
           id: "ai-chat",
-          label: "Chat with AI",
+          label: "Study Assistant",
           icon: <MessageSquare className="h-5 w-5 mr-3 text-cyan-500" />,
           action: () => {
             setChatOpen(true);
@@ -176,8 +176,12 @@ const FloatingActionButton = () => {
         </div>
       </div>
 
-      {/* Chat Modal */}
-      <ChatModal isOpen={chatOpen} onClose={() => setChatOpen(false)} />
+      {/* AI Chat Modal */}
+      <AIChatModal 
+        isOpen={chatOpen} 
+        onClose={() => setChatOpen(false)}
+        initialMessage="Hello! I'm your study assistant. How can I help you with your studies today?"
+      />
     </>
   );
 };

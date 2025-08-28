@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useStudyContext } from "@/context/StudyContext";
 import { Button } from "@/components/ui/button";
 import { Plus, Search } from "lucide-react";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import FlashcardItem from "@/components/ui/FlashcardItem";
+import { useLocation } from "wouter";
 
 const Flashbook = () => {
   const { flashcards, subjects, createFlashcard } = useStudyContext();
@@ -37,6 +38,16 @@ const Flashbook = () => {
     answer: "",
     subjectId: subjects.length > 0 ? subjects[0].id : 1,
   });
+  
+  // Add these lines inside the component
+  const [location] = useLocation();
+  
+  // Check for query parameter and open dialog automatically
+  useEffect(() => {
+    if (location.includes("?new=true")) {
+      setIsDialogOpen(true);
+    }
+  }, [location]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

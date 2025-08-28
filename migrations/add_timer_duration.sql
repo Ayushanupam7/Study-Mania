@@ -1,0 +1,1 @@
+ALTER TABLE planner_items ADD COLUMN timer_duration INTEGER DEFAULT 0;

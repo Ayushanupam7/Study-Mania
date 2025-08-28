@@ -1,3 +1,4 @@
+-- Active: 1748331437978@@127.0.0.1@5432
 -- Create users table
 CREATE TABLE IF NOT EXISTS "users" (
   "id" SERIAL PRIMARY KEY,
